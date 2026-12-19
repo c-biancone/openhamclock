@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
+import { installTranslationCache } from './translationCache.js';
 
 import translationCA from './ca.json';
 import translationDE from './de.json';
@@ -71,5 +72,8 @@ i18n
       caches: ['localStorage'],
     },
   });
+
+// Kiosk: cache t() results (see translationCache.js).
+installTranslationCache(i18n);
 
 export default i18n;

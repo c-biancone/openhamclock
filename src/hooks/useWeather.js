@@ -8,7 +8,7 @@
  * Always fetches in metric (Celsius, km/h, mm) and converts client-side
  * based on the global `allUnits` setting ({dist, temp, press} being 'imperial' or 'metric' for each).
  */
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { mapOwmToOpenMeteo } from '../utils/owmWeather.js';
 
 // Weather source selection (discussion #474). 'openmeteo' (default, no key
@@ -345,7 +345,8 @@ export const useWeather = (location, allUnits = { dist: 'imperial', temp: 'imper
   }, [location?.lat, location?.lon, sourceTick]);
 
   // Convert raw API data to display data based on current units
-  const data = convertWeatherData(rawData, allUnits);
+  // Memoized: App re-renders often, and a new object each time redraws the weather panels.
+  const data = useMemo(() => convertWeatherData(rawData, allUnits), [rawData, allUnits]);
 
   return { data, loading, error };
 };
