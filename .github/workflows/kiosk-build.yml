@@ -1,0 +1,136 @@
+# Kiosk build: upstream OpenHamClock + this fork's low-power redraw patches.
+#
+# Every 6 hours (or by hand from the Actions tab) this checks for a new
+# upstream release (accius/openhamclock). When one appears, it replays the
+# patch commits on the `kiosk` branch onto that release, runs the tests,
+# builds the linux-arm64 executable and publishes it here as release
+# "<upstream tag>-kiosk". The board's updater installs it from there.
+#
+# The kiosk branch itself is never rewritten by CI: each build replays the
+# same patches onto the newest upstream tag in a scratch checkout. If they no
+# longer apply, the run fails (GitHub emails you) and nothing is published;
+# rebase the kiosk branch by hand and push.
+
+name: Kiosk build
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: 'Upstream tag to build (blank = newest release)'
+        required: false
+      force:
+        description: 'Rebuild even if that release already exists here'
+        type: boolean
+        default: false
+
+concurrency:
+  group: kiosk-build
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM: accius/openhamclock
+  TARGETS: linux-arm64
+
+jobs:
+  build:
+    if: github.repository != 'accius/openhamclock'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pick upstream release
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.upstream_tag }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-}"
+          if [ -z "$tag" ]; then
+            tag=$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)
+          fi
+          echo "Upstream release: $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag-kiosk" >/dev/null 2>&1 && [ "$FORCE" != "true" ]; then
+            echo "Already built $tag-kiosk; nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v6
+        if: steps.pick.outputs.skip != 'true'
+        with:
+          ref: kiosk
+          fetch-depth: 0
+
+      - name: Replay patches onto ${{ steps.pick.outputs.tag }}
+        if: steps.pick.outputs.skip != 'true'
+        id: patch
+        env:
+          TAG: ${{ steps.pick.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name 'kiosk-build'
+          git config user.email 'kiosk-build@users.noreply.github.com'
+          git remote add upstream "https://github.com/$UPSTREAM.git"
+          git fetch --no-tags upstream "refs/tags/$TAG:refs/tags/$TAG"
+          git fetch --no-tags upstream main
+          # The patch commits are the ones on kiosk that upstream main lacks.
+          base=$(git merge-base HEAD upstream/main)
+          echo "Patch commits:"
+          git log --oneline "$base..HEAD"
+          git checkout -q -b kiosk-build
+          if ! git rebase --onto "refs/tags/$TAG" "$base"; then
+            echo "::error::The kiosk patches no longer apply cleanly to $TAG. Rebase the kiosk branch by hand."
+            git status
+            git diff --name-only --diff-filter=U
+            exit 1
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v6
+        if: steps.pick.outputs.skip != 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.pick.outputs.skip != 'true'
+        run: npm ci
+
+      - name: Test
+        if: steps.pick.outputs.skip != 'true'
+        run: npx vitest run
+
+      - name: Build frontend
+        if: steps.pick.outputs.skip != 'true'
+        run: npm run build
+
+      - name: Download vendor assets
+        if: steps.pick.outputs.skip != 'true'
+        run: bash scripts/vendor-download.sh || echo "vendor assets skipped — server falls back to CDN"
+
+      - name: Build executables
+        if: steps.pick.outputs.skip != 'true'
+        run: |
+          node scripts/build-binaries.js --targets "$TARGETS"
+          cd release && sha256sum openhamclock-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Publish release
+        if: steps.pick.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pick.outputs.tag }}
+          SHA: ${{ steps.patch.outputs.sha }}
+        run: |
+          set -euo pipefail
+          notes="Upstream [$TAG](https://github.com/$UPSTREAM/releases/tag/$TAG) with the kiosk redraw patches from the \`kiosk\` branch (built from $SHA, not pushed)."
+          gh release delete "$TAG-kiosk" --cleanup-tag --yes -R "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create "$TAG-kiosk" release/openhamclock-* release/SHA256SUMS.txt \
+            -R "$GITHUB_REPOSITORY" --target kiosk --title "$TAG kiosk" --notes "$notes" --latest

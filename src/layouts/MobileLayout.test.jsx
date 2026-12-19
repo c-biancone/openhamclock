@@ -7,7 +7,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 
-vi.mock('../components', () => {
+vi.mock('../components/panels.js', () => {
   const stub = (name) => () => <div data-stub={name}>{name}</div>;
   return {
     WorldMap: stub('WorldMap'),

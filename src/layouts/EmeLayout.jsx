@@ -14,7 +14,7 @@
  * mutual pass, with the selected pass's timing and live Doppler for DE.
  */
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { WorldMap } from '../components';
+import { WorldMap } from '../components/panels.js';
 import { DXGridInput } from '../components/DXGridInput.jsx';
 import { MoonSkyChart } from '../components/MoonSkyChart.jsx';
 import { latLonToMaidenhead, maidenheadToLatLon } from '../utils/geo.js';

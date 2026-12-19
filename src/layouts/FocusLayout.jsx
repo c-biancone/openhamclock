@@ -29,7 +29,7 @@ import {
   SpaceWxTrendsPanel,
   StopwatchPanel,
   AircraftNearbyPanel,
-} from '../components';
+} from '../components/panels.js';
 import { useRig } from '../contexts/RigContext.jsx';
 import { findDXPathForSpot } from '../utils/dxClusterSpotMatcher';
 import useBreakpoint from '../hooks/app/useBreakpoint';

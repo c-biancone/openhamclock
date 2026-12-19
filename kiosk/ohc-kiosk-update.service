@@ -1,0 +1,8 @@
+[Unit]
+Description=Install the newest OpenHamClock kiosk build
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ohc-kiosk-update.sh

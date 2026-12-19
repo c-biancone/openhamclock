@@ -2,7 +2,7 @@
  * Classic HamClock-style layout — faithful WB0OEW HamClock recreation
  */
 import React, { useState, useEffect, useCallback } from 'react';
-import { DXNewsTicker, WorldMap, DXLocalTime } from '../components';
+import { DXNewsTicker, WorldMap, DXLocalTime } from '../components/panels.js';
 import { DXGridInput } from '../components/DXGridInput.jsx';
 import { DXCallsignInput } from '../components/DXCallsignInput.jsx';
 import { DXFavorites } from '../components/DXFavorites.jsx';

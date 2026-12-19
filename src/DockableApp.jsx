@@ -84,7 +84,7 @@ import {
   HamAlertPanel,
   BalloonsPanel,
   IcsFormsPanel,
-} from './components';
+} from './components/panels.js';
 import MeshtasticPanel from './components/MeshtasticPanel.jsx';
 import LogbookPanel from './components/LogbookPanel.jsx';
 import AwardsPanel from './components/AwardsPanel.jsx';

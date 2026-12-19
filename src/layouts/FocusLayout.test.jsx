@@ -15,7 +15,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 // Stub every UI child — this test is about the chassis, not the panels.
 // (vi.mock is hoisted, so everything must live inside the factory.)
-vi.mock('../components', () => {
+vi.mock('../components/panels.js', () => {
   const Stub = () => null;
   return {
     Header: Stub,

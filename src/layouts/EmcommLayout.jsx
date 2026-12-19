@@ -5,7 +5,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { APRS_HISTORY_EVENT } from '../utils/aprsSelect.js';
 import { useTranslation } from 'react-i18next';
-import { WorldMap, APRSTelemetryPanel, RepeatersPanel } from '../components';
+import { WorldMap, APRSTelemetryPanel, RepeatersPanel } from '../components/panels.js';
 import NbemsPanel from '../components/NbemsPanel.jsx';
 import OfflineAreaPacks from '../components/OfflineAreaPacks.jsx';
 import { formatAsOf } from '../utils/offlinePackManifest.js';

@@ -23,7 +23,7 @@ import {
   WeatherPanel,
   AnalogClockPanel,
   DXLocalTime,
-} from '../components';
+} from '../components/panels.js';
 import { useRig } from '../contexts/RigContext.jsx';
 import { calculateDistance, formatDistance } from '../utils/geo.js';
 import { findDXPathForSpot } from '../utils/dxClusterSpotMatcher';

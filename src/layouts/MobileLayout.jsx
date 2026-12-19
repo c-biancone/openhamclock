@@ -28,7 +28,7 @@ import {
   WeatherPanel,
   PSKReporterPanel,
   APRSPanel,
-} from '../components';
+} from '../components/panels.js';
 import LogbookPanel from '../components/LogbookPanel.jsx';
 import MobileEmcommCard from '../components/MobileEmcommCard.jsx';
 import { IconGear, IconExpand, IconShrink } from '../components/Icons.jsx';
