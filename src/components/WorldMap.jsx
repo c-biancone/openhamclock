@@ -311,6 +311,8 @@ export const WorldMap = ({
   const wwbotaMarkersRef = useRef([]);
   const dxPathsLinesRef = useRef([]);
   const dxPathsMarkersRef = useRef([]);
+  // Kiosk: per-spot layer groups so a spot refresh only adds/removes changed spots
+  const dxPathGroupsRef = useRef({ key: null, groups: new Map() });
   // History Playback scrubbed into the past → hide live DX paths
   const historyScrubbing = useHistoryScrubbing();
   const pskMarkersRef = useRef([]);
@@ -1906,10 +1908,30 @@ export const WorldMap = ({
     if (!mapInstanceRef.current) return;
     const map = mapInstanceRef.current;
 
-    // Remove old DX paths
-    dxPathsLinesRef.current.forEach((l) => map.removeLayer(l));
+    // Kiosk: rebuilding every path, marker and label on each spot refresh
+    // stalled slow boards for seconds. Layers are kept per spot and reused
+    // while the spot and everything else that shapes its layers is unchanged.
+    const groupsKey = JSON.stringify([
+      showDXLabels,
+      hoveredSpot?.call || null,
+      bandColorVersion,
+      spotLabelMode,
+      spotLabelMinKm,
+      deLocation?.lat,
+      deLocation?.lon,
+      !!onSpotClick,
+    ]);
+    const cache = dxPathGroupsRef.current;
+    if (cache.key !== groupsKey) {
+      // Remove old DX paths
+      dxPathsLinesRef.current.forEach((l) => map.removeLayer(l));
+      dxPathsMarkersRef.current.forEach((m) => map.removeLayer(m));
+      cache.groups = new Map();
+      cache.key = groupsKey;
+    }
+    const prevGroups = cache.groups;
+    const nextGroups = new Map();
     dxPathsLinesRef.current = [];
-    dxPathsMarkersRef.current.forEach((m) => map.removeLayer(m));
     dxPathsMarkersRef.current = [];
 
     // Add new DX paths if enabled (and not replaying history)
@@ -1921,6 +1943,29 @@ export const WorldMap = ({
         if (!dxCall) return;
         const band = bandFromAnyFrequency(path.freq);
         if (!bandPassesMapFilter(band)) return;
+
+        let sig = JSON.stringify([
+          dxCall,
+          path.freq,
+          path.spotter,
+          path.spotterLat,
+          path.spotterLon,
+          path.dxLat,
+          path.dxLon,
+          path.comment || '',
+        ]);
+        while (nextGroups.has(sig)) sig += '+';
+        const kept = prevGroups.get(sig);
+        if (kept) {
+          prevGroups.delete(sig);
+          nextGroups.set(sig, kept);
+          dxPathsLinesRef.current.push(...kept.lines);
+          dxPathsMarkersRef.current.push(...kept.markers);
+          return;
+        }
+        const linesStart = dxPathsLinesRef.current.length;
+        const markersStart = dxPathsMarkersRef.current.length;
+        nextGroups.set(sig, { lines: [], markers: [] });
 
         try {
           if (
@@ -2041,8 +2086,18 @@ export const WorldMap = ({
         } catch (err) {
           console.error('Error rendering DX path:', err);
         }
+        const group = nextGroups.get(sig);
+        group.lines = dxPathsLinesRef.current.slice(linesStart);
+        group.markers = dxPathsMarkersRef.current.slice(markersStart);
       });
     }
+
+    // Spots that are gone (or now filtered out)
+    prevGroups.forEach((g) => {
+      g.lines.forEach((l) => map.removeLayer(l));
+      g.markers.forEach((m) => map.removeLayer(m));
+    });
+    cache.groups = nextGroups;
   }, [
     dxPaths,
     dxFilters,
