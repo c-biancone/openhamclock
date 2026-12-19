@@ -4,6 +4,7 @@
  * Auto-sizes to fit its container.
  */
 import React, { useState, useEffect, useRef } from 'react';
+import useSecondTick from '../hooks/app/useSecondTick.js';
 
 export const AnalogClockPanel = ({ currentTime, sunTimes }) => {
   const containerRef = useRef(null);
@@ -26,7 +27,9 @@ export const AnalogClockPanel = ({ currentTime, sunTimes }) => {
     return () => resizeObserver.disconnect();
   }, []);
 
-  const time = currentTime || new Date();
+  // Ticks on its own so the second hand moves even when App ticks slowly.
+  const liveTime = useSecondTick();
+  const time = liveTime || currentTime || new Date();
   const hours = time.getHours();
   const minutes = time.getMinutes();
   const seconds = time.getSeconds();

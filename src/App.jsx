@@ -816,7 +816,10 @@ const App = () => {
     dxSunTimes,
     dxTimezone,
     dxSolarFallback,
-  } = useTimeState(config.location, dxLocation, config.timezone);
+  } = useTimeState(config.location, dxLocation, config.timezone, {
+    // Modern's seconds displays tick on their own (Header, AnalogClockPanel).
+    slowTick: config.layout === 'modern',
+  });
 
   const filteredPskSpots = useMemo(() => {
     // Apply direction filter: 'tx' = only my transmissions, 'rx' = only what I hear, default = both

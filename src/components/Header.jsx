@@ -12,6 +12,7 @@ import { formatTemperature, formatTemperatureBoth } from '../utils/formatWeather
 import useDisplayTime from '../hooks/app/useDisplayTime.js';
 import { formatOffset } from '../utils/displayTime.js';
 import { AlarmIndicator } from './AlarmIndicator.jsx';
+import LiveClockText from './LiveClockText.jsx';
 import { LightningGuardIndicator } from './LightningGuardIndicator.jsx';
 import useSessionFlag from '../hooks/app/useSessionFlag.js';
 import { resolveCallsignBox } from '../utils/titles.js';
@@ -175,7 +176,7 @@ export const Header = ({
                 lineHeight: 1,
               }}
             >
-              {utcTime}
+              <LiveClockText kind="utc" />
             </span>
             {!isMobile && (
               <span style={{ fontSize: `${12 * scale}px`, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
@@ -227,7 +228,7 @@ export const Header = ({
                 lineHeight: 1,
               }}
             >
-              {localTime}
+              <LiveClockText kind="local" timeZone={config.timezone} use12Hour={use12Hour} />
             </span>
             {!isMobile && (
               <span style={{ fontSize: `${12 * scale}px`, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>

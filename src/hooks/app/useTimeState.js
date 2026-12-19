@@ -53,7 +53,11 @@ function convertTimeUTCtoLocal(sunTimes, tz, currentTime) {
   return local;
 }
 
-export default function useTimeState(configLocation, dxLocation, timezone) {
+// slowTick: re-render App once a minute instead of once a second. Only for
+// layouts whose seconds displays tick on their own (LiveClockText,
+// AnalogClockPanel via useSecondTick); everything else App derives from the
+// time (sun times, uptime, DX local time) only changes by the minute.
+export default function useTimeState(configLocation, dxLocation, timezone, { slowTick = false } = {}) {
   // currentTime is the DISPLAY time: real time plus the global time-shift
   // offset (utils/displayTime.js). Everything downstream — header clocks,
   // sunrise/sunset, the analog clock, DX local time — follows the shift;
@@ -147,17 +151,19 @@ export default function useTimeState(configLocation, dxLocation, timezone) {
       const m = Math.floor((elapsed % 3600000) / 60000);
       setUptime(`${d}d ${h}h ${m}m`);
 
-      // Re-align to the next wall-clock second boundary to prevent drift
-      const msUntilNextSecond = 1000 - (Date.now() % 1000);
-      timeout = setTimeout(tick, msUntilNextSecond);
+      // Re-align to the next wall-clock second (or minute) boundary to prevent drift
+      timeout = setTimeout(tick, msUntilNextTick());
     };
 
-    // Initial fire aligned to the next whole second
-    const msUntilNextSecond = 1000 - (Date.now() % 1000);
-    timeout = setTimeout(tick, msUntilNextSecond);
+    const period = slowTick ? 60000 : 1000;
+    const msUntilNextTick = () => period - (Date.now() % period) + (slowTick ? 5 : 0);
+
+    // Catch up at once when switching tick speed, then align to the boundary
+    if (slowTick) setCurrentTime(displayNow());
+    timeout = setTimeout(tick, msUntilNextTick());
 
     return () => clearTimeout(timeout);
-  }, [startTime]);
+  }, [startTime, slowTick]);
 
   const deGrid = useMemo(() => latLonToMaidenhead(configLocation), [configLocation]);
   const dxGrid = useMemo(() => latLonToMaidenhead(dxLocation), [dxLocation]);
