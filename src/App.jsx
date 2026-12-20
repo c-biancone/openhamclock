@@ -768,7 +768,15 @@ const App = () => {
   // Kiosk: App called useIBP here, but nothing reads this copy (IBPPanel and
   // the IBP map layer run their own), and its 1 s countdown re-rendered the
   // whole dashboard every second.
-  const meshcomData = useMeshCom();
+  // Kiosk: poll MeshCom only when something can show it (was always on,
+  // three requests every 30 s even with the map layer off).
+  const meshcomData = useMeshCom({
+    enabled:
+      mapLayers.showMeshCom !== false ||
+      config.layout === 'dockable' ||
+      config.layout === 'emcomm' ||
+      config.layout === MOBILE_LAYOUT_ID,
+  });
   const emcommData = useEmcommData({
     location: config.location,
     enabled: config.layout === 'emcomm',
