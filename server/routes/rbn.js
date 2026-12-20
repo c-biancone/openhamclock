@@ -283,8 +283,15 @@ module.exports = function (app, ctx) {
     rbnConnection = client;
   }
 
-  // Start persistent connection on server startup
-  maintainRBNConnection(7000);
+  // Start persistent connection on server startup.
+  // Kiosk: RBN_ENABLED=false skips it. The feed takes in every RBN spot
+  // worldwide around the clock, which costs CPU and network on a small
+  // always-on board that never shows RBN data.
+  if (String(process.env.RBN_ENABLED ?? 'true').toLowerCase() !== 'false') {
+    maintainRBNConnection(7000);
+  } else {
+    console.log('[RBN] Disabled (RBN_ENABLED=false)');
+  }
 
   // Periodic cleanup of expired spots from the DX-indexed map
   setInterval(() => {
