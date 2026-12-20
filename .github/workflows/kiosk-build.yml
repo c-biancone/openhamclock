@@ -34,8 +34,12 @@ concurrency:
   group: kiosk-build
   cancel-in-progress: false
 
+# Security: the build job runs upstream code and npm dependency scripts, so
+# it gets a read-only token and checkout does not keep credentials in
+# .git/config. Only the small publish job can write, and it runs nothing
+# from the repository. Actions are pinned to commit SHAs.
 permissions:
-  contents: write
+  contents: read
 
 env:
   UPSTREAM: accius/openhamclock
@@ -45,6 +49,11 @@ jobs:
   build:
     if: github.repository != 'accius/openhamclock'
     runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.pick.outputs.skip }}
+      tag: ${{ steps.pick.outputs.tag }}
+      rel: ${{ steps.pick.outputs.rel }}
+      sha: ${{ steps.patch.outputs.sha }}
     steps:
       - name: Pick upstream release
         id: pick
@@ -70,11 +79,12 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         if: steps.pick.outputs.skip != 'true'
         with:
           ref: kiosk
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Replay patches onto ${{ steps.pick.outputs.tag }}
         if: steps.pick.outputs.skip != 'true'
@@ -101,7 +111,7 @@ jobs:
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         if: steps.pick.outputs.skip != 'true'
         with:
           node-version: 22
@@ -129,15 +139,36 @@ jobs:
           node scripts/build-binaries.js --targets "$TARGETS"
           cd release && sha256sum openhamclock-* > SHA256SUMS.txt && cat SHA256SUMS.txt
 
-      - name: Publish release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: steps.pick.outputs.skip != 'true'
+        with:
+          name: kiosk-release
+          path: |
+            release/openhamclock-*
+            release/SHA256SUMS.txt
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: needs.build.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: kiosk-release
+          path: release
+
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.pick.outputs.tag }}
-          REL: ${{ steps.pick.outputs.rel }}
-          SHA: ${{ steps.patch.outputs.sha }}
+          TAG: ${{ needs.build.outputs.tag }}
+          REL: ${{ needs.build.outputs.rel }}
+          SHA: ${{ needs.build.outputs.sha }}
         run: |
           set -euo pipefail
+          (cd release && sha256sum -c SHA256SUMS.txt)
           notes="Upstream [$TAG](https://github.com/$UPSTREAM/releases/tag/$TAG) with the kiosk redraw patches from the \`kiosk\` branch (built from $SHA, not pushed)."
           gh release delete "$REL" --cleanup-tag --yes -R "$GITHUB_REPOSITORY" 2>/dev/null || true
           gh release create "$REL" release/openhamclock-* release/SHA256SUMS.txt \
