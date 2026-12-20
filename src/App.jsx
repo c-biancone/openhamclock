@@ -48,7 +48,6 @@ import {
   useAPRS,
   useMeshCom,
   useEmcommData,
-  useIBP,
   useSWPCAlerts,
   useBandOpenings,
 } from './hooks';
@@ -766,7 +765,9 @@ const App = () => {
     // Centre of this viewer's internet APRS area (radius set in the APRS panel)
     location: config.location,
   });
-  const ibp = useIBP(config.location?.lat ?? null, config.location?.lon ?? null);
+  // Kiosk: App called useIBP here, but nothing reads this copy (IBPPanel and
+  // the IBP map layer run their own), and its 1 s countdown re-rendered the
+  // whole dashboard every second.
   const meshcomData = useMeshCom();
   const emcommData = useEmcommData({
     location: config.location,
@@ -1001,7 +1002,6 @@ const App = () => {
     pskReporter,
     wsjtx,
     aprsData,
-    ibp,
     meshcomData,
     emcommData,
     filteredPskSpots,

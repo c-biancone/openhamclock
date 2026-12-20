@@ -1213,6 +1213,18 @@ export const WorldMap = ({
       maxBoundsViscosity: 0.8,
     });
 
+    // Kiosk: with no saved view, zoom so the whole world's width fits the
+    // panel (the fixed 2.5 cut off part of the Pacific on a 4K screen) and
+    // put the seam in the open central Pacific, east of Samoa and west of
+    // Hawaii, so every landmass and island group is on screen.
+    if (!storedSettings.zoom) {
+      const width = map.getSize().x;
+      if (width > 0) {
+        const fitZoom = Math.max(1, Math.floor(Math.log2(width / 256) * 10) / 10);
+        map.setView([20, 11], fitZoom, { animate: false });
+      }
+    }
+
     // --- night pane ---
     map.createPane('nightPane');
     const nightPane = map.getPane('nightPane');
