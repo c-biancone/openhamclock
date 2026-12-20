@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { addMinimizeToggle } from './addMinimizeToggle.js';
 import { replicatePoint, replicatePath } from '../../utils/geo.js';
@@ -31,7 +31,16 @@ export const metadata = {
   },
 };
 
-export const useLayer = ({ map, enabled, satellites, setSatellites, opacity, config, allUnits }) => {
+export const useLayer = ({ map, enabled, satellites, setSatellites, opacity, config: configProp, allUnits }) => {
+  // Kiosk: WorldMap hands this layer a freshly built config object on every
+  // render. Used as an effect dependency, that restarted the 5 s poll (with
+  // an immediate fetch) and rebuilt every satellite layer on each map render,
+  // which fed back into more renders: ~1.3 full rebuilds a second, keeping
+  // the browser redrawing a large part of the map continuously. Key the
+  // config by content instead.
+  const configKey = JSON.stringify(configProp ?? null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const config = useMemo(() => configProp, [configKey]);
   const layerGroupRef = useRef(null);
   const winListenersRef = useRef(null); // Store window event listener references for cleanup
   const { t } = useTranslation();
