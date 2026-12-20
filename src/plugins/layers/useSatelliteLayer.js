@@ -5,6 +5,7 @@ import { replicatePoint, replicatePath } from '../../utils/geo.js';
 import { deriveSatelliteTelemetry } from '../../utils/satelliteTelemetry.js';
 import { openSatellitePredict as openSatellitePredictShared } from '../../utils/satellitePredict.js';
 import { formatTleAge } from '../../utils/tleAge.js';
+import { esc } from '../../utils/escapeHtml.js';
 import { getSatAutomation, setDopplerEnabled, setRotatorMode } from '../../utils/satAutomationStore.js';
 
 export const metadata = {
@@ -279,10 +280,8 @@ export const useLayer = ({ map, enabled, satellites, setSatellites, opacity, con
     win.style.overflowY = 'auto';
 
     // --- SAFE HELPERS ---------------------------------------------------------
-    const safeStr = (v) =>
-      String(v ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/"/g, '&quot;');
+    // Kiosk: was only escaping & and ", not < > ' (names land in element text too).
+    const safeStr = (v) => esc(v);
 
     // --------------------------------------------------------------------------
 
@@ -561,7 +560,7 @@ export const useLayer = ({ map, enabled, satellites, setSatellites, opacity, con
               className: 'sat-marker',
               html: `<div style="display:flex; flex-direction:column; align-items:center; opacity: ${globalOpacity};">
                      <div style="font-size:${isSelected ? '32px' : '22px'}; filter:${isSelected ? 'drop-shadow(0 0 10px rgba(0, 255, 255, 1))' : 'none'}; cursor: pointer;">🛰</div>
-                     <div class="sat-label" style="${isSelected ? 'color: rgba(255, 255, 255, 1); font-weight: bold;' : ''}">${sat.name}</div>
+                     <div class="sat-label" style="${isSelected ? 'color: rgba(255, 255, 255, 1); font-weight: bold;' : ''}">${esc(sat.name)}</div>
                    </div>`,
               iconSize: [80, 50],
               iconAnchor: [40, 25],
