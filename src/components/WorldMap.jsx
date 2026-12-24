@@ -206,6 +206,12 @@ import { useHistoryScrubbing } from '../hooks/useHistoryScrubbing.js';
 
 const POPUP_AUTO_CLOSE_MS = 20_000;
 
+// Kiosk: DX path layers are reused across spot refreshes, so the handlers on
+// them must not be closures made inside the refresh effect. Those would keep
+// that refresh's scope alive, including the groups it removed from the map,
+// and every refresh would then leak the layers it took down.
+const spotTuneHandler = (onSpotClick, path) => () => onSpotClick(path);
+
 // Per-style Leaflet tile options: custom subdomains (operator tile server)
 // and a native zoom ceiling for sources that stop short of the map's zoom.
 const tileSourceOptions = (style) => ({
@@ -2032,13 +2038,13 @@ export const WorldMap = ({
 
             if (onSpotClick) {
               if (!isTouchDeviceRef.current) {
-                bindSpotClick(dxCircle, () => onSpotClick(path));
+                bindSpotClick(dxCircle, spotTuneHandler(onSpotClick, path));
               } else {
                 addTouchGhost(
                   'circle',
                   [lat, lon],
                   dxPopupHtml,
-                  () => onSpotClick(path),
+                  spotTuneHandler(onSpotClick, path),
                   dxPathsMarkersRef,
                   dxCircle,
                   color,
@@ -2078,13 +2084,13 @@ export const WorldMap = ({
 
               if (onSpotClick) {
                 if (!isTouchDeviceRef.current) {
-                  bindSpotClick(label, () => onSpotClick(path));
+                  bindSpotClick(label, spotTuneHandler(onSpotClick, path));
                 } else {
                   addTouchGhost(
                     'icon',
                     [lat, lon],
                     dxPopupHtml,
-                    () => onSpotClick(path),
+                    spotTuneHandler(onSpotClick, path),
                     dxPathsMarkersRef,
                     label,
                     color,
@@ -2109,6 +2115,8 @@ export const WorldMap = ({
       g.lines.forEach((l) => map.removeLayer(l));
       g.markers.forEach((m) => map.removeLayer(m));
     });
+    // Drop them here too: nothing may reach a removed layer through this Map.
+    prevGroups.clear();
     cache.groups = nextGroups;
   }, [
     dxPaths,
